@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Cantiere - AI Integrata</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: linear-gradient(135deg, #1e3a8a, #3b82f6); min-height: 100vh; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { background: white; padding: 1.5rem 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { font-size: 2rem; color: #1e3a8a; }
+        .tabs { background: white; padding: 0 2rem; border-bottom: 2px solid #e2e8f0; }
+        .tab { padding: 1rem 1.5rem; border: none; background: none; cursor: pointer; font-weight: 600; color: #64748b; }
+        .tab.active { background: #1e3a8a; color: white; }
+        .content { padding: 2rem; }
+        .section { display: none; }
+        .section.active { display: block; }
+        .card { background: white; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .stat-card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .stat-label { font-size: 0.75rem; color: #64748b; text-transform: uppercase; margin-bottom: 0.5rem; }
+        .stat-value { font-size: 1.75rem; font-weight: 800; }
+        table { width: 100%; border-collapse: collapse; }
+        th { padding: 0.75rem; text-align: left; background: #f8fafc; border-bottom: 2px solid #e2e8f0; font-size: 0.75rem; color: #64748b; text-transform: uppercase; }
+        td { padding: 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+        input, select { padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%; font-size: 0.9rem; }
+        textarea { padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 6px; width: 100%; min-height: 60px; resize: vertical; font-family: inherit; font-size: 0.9rem; }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+        .btn-primary { background: #10b981; color: white; }
+        .btn-secondary { background: white; border: 2px solid #e2e8f0; color: #1e3a8a; }
+        .btn-icon { padding: 0.5rem; border-radius: 6px; border: none; cursor: pointer; color: white; font-size: 1rem; }
+        .btn-edit { background: #3b82f6; }
+        .btn-save { background: #10b981; }
+        .btn-delete { background: #ef4444; }
+        .pagato { background: #f0fdf4; }
+        .non-pagato { background: #fef2f2; }
+        .status-btn { width: 32px; height: 32px; border-radius: 50%; border: none; color: white; cursor: pointer; font-weight: 700; }
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.95); z-index: 1000; }
+        .modal.active { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: white; width: 100vw; height: 100vh; display: flex; flex-direction: column; }
+        .modal-header { padding: 1rem 2rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #1e3a8a; color: white; }
+        .modal-body { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; background: #0f172a; }
+        .suggestion { padding: 1rem; background: #fef3c7; border-radius: 8px; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h1>GESTIONE CANTIERE</h1>
+                    <p style="color: #64748b; margin-top: 0.5rem;">Sistema professionale di gestione cantieri edili</p>
+                </div>
+                <button onclick="configuraApiClaude()" class="btn" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white; padding: 0.75rem 1.5rem;">
+                    🔑 Configura API Claude
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <div class="container" style="display: flex; gap: 0.5rem;">
+            <button class="tab active" onclick="switchTab('pagamenti')">PAGAMENTI</button>
+            <button class="tab" onclick="switchTab('lavorazioni')">LAVORAZIONI</button>
+            <button class="tab" onclick="switchTab('database')">DATABASE</button>
+            <button class="tab" onclick="switchTab('costi')">COSTI E RICAVI</button>
+            <button class="tab" onclick="switchTab('file')">FILE</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="container">
+            <input type="text" id="search" placeholder="🔍 Cerca..." style="width: 100%; padding: 0.75rem; border: 2px solid white; border-radius: 12px; margin-bottom: 1.5rem;" oninput="search()">
+
+            <!-- PAGAMENTI -->
+            <div id="pagamenti-section" class="section active">
+                <div class="stats">
+                    <div class="stat-card"><div class="stat-label">Totale Spesa Presunta</div><div class="stat-value" style="color: #3b82f6;" id="stat-spesa">€ 0,00</div></div>
+                    <div class="stat-card"><div class="stat-label">Pagamenti Effettuati</div><div class="stat-value" style="color: #10b981;" id="stat-pagati">€ 0,00</div></div>
+                    <div class="stat-card"><div class="stat-label">Rimanenza</div><div class="stat-value" style="color: #f59e0b;" id="stat-rimanenza">€ 0,00</div></div>
+                    <div class="stat-card"><div class="stat-label">IVA Pagata</div><div class="stat-value" style="color: #8b5cf6;" id="stat-iva">€ 0,00</div></div>
+                </div>
+                <div style="margin-bottom: 1rem; display: flex; gap: 1rem;">
+                    <label class="btn btn-primary" style="cursor: pointer;">📤 Carica Fattura<input type="file" style="display:none;" accept="*/*" onchange="uploadFile(event, 'fattura')"></label>
+                    <button class="btn btn-secondary" onclick="addRow('pagamenti')">➕ Aggiungi Manualmente</button>
+                </div>
+                <div class="card">
+                    <table>
+                        <thead><tr><th>Stato</th><th>Fornitore</th><th>Categoria</th><th>Data</th><th>N.Fattura</th><th>Imponibile</th><th>IVA%</th><th>Totale</th><th>File</th><th>Azioni</th></tr></thead>
+                        <tbody id="pagamentiBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- LAVORAZIONI -->
+            <div id="lavorazioni-section" class="section">
+                <div id="suggestions"></div>
+                <div style="margin-bottom: 1rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                    <label class="btn btn-primary" style="cursor: pointer;">📤 Carica Preventivo<input type="file" style="display:none;" accept="*/*" onchange="uploadFile(event, 'preventivo')"></label>
+                    <button class="btn btn-secondary" onclick="addRow('lavorazioni')">➕ Aggiungi Manualmente</button>
+                    <div style="background:white;padding:0.75rem 1.5rem;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.08);margin-left:auto;">
+                        <div style="font-size:0.75rem;color:#64748b;text-transform:uppercase;margin-bottom:0.25rem;">Totale Costi</div>
+                        <div style="font-size:1.5rem;font-weight:800;color:#10b981;" id="totaleLavorazioni">€ 0,00</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <table>
+                        <thead><tr><th>Categoria</th><th>Sottocategoria</th><th>Descrizione</th><th>Quantità</th><th>Unità</th><th>Prezzo</th><th>IVA%</th><th>Totale</th><th>Tot+IVA</th><th>Azioni</th></tr></thead>
+                        <tbody id="lavorazioniBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- DATABASE -->
+            <div id="database-section" class="section">
+                <div style="margin-bottom: 1rem;"><button class="btn btn-primary" onclick="addRow('database')">➕ Aggiungi</button></div>
+                <div class="card">
+                    <table>
+                        <thead><tr><th>Categoria</th><th>Sottocategoria</th><th>Descrizione</th><th>Prezzo</th><th>Unità</th><th>Fornitore</th><th>File</th><th>Azioni</th></tr></thead>
+                        <tbody id="databaseBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- COSTI E RICAVI -->
+            <div id="costi-section" class="section">
+                <div class="stats">
+                    <div class="stat-card"><div class="stat-label">Totale Costi</div><div class="stat-value" style="color: #ef4444;" id="stat-costi">€ 0,00</div></div>
+                    <div class="stat-card"><div class="stat-label">Capitale Investito</div><div class="stat-value" style="color: #f59e0b;" id="stat-capitale">€ 0,00</div></div>
+                    <div class="stat-card"><div class="stat-label">Totale Ricavi</div><div class="stat-value" style="color: #10b981;" id="stat-ricavi">€ 0,00</div></div>
+                    <div class="stat-card"><div class="stat-label">Utile Lordo</div><div class="stat-value" style="color: #3b82f6;" id="stat-utile">€ 0,00</div></div>
+                    <div class="stat-card"><div class="stat-label">Rendimento %</div><div class="stat-value" style="color: #8b5cf6;" id="stat-rend">0%</div></div>
+                    <div class="stat-card"><div class="stat-label">Rendimento Capitale %</div><div class="stat-value" style="color: #ec4899;" id="stat-rend-cap">0%</div></div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom: 1rem;">Costi Cantiere</h3>
+                    <button class="btn btn-primary" onclick="addRow('costi')" style="margin-bottom: 1rem;">➕ Aggiungi Costo</button>
+                    <table><thead><tr><th>Cap.Inv.</th><th>Voce</th><th>Importo</th><th>Azioni</th></tr></thead><tbody id="costiBody"></tbody></table>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom: 1rem;">Ricavi / Tipologie</h3>
+                    <button class="btn btn-primary" onclick="addRow('tipologie')" style="margin-bottom: 1rem;">➕ Aggiungi Tipologia</button>
+                    <table><thead><tr><th>Tipologia</th><th>Numero</th><th>Valore Unit.</th><th>Totale</th><th>Azioni</th></tr></thead><tbody id="tipologieBody"></tbody></table>
+                </div>
+            </div>
+
+            <!-- FILE -->
+            <div id="file-section" class="section">
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>Archivio File</h3>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-secondary" onclick="selectAllFiles()" id="selectAllBtn">☑️ Seleziona Tutti</button>
+                            <button class="btn btn-delete" onclick="deleteSelectedFiles()" id="deleteSelectedBtn" style="background: #ef4444; color: white;">🗑️ Elimina Selezionati</button>
+                        </div>
+                    </div>
+                    <div id="fileGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="modal" onclick="closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 id="modalTitle"></h3>
+                <button class="btn-icon" onclick="closeModal()" style="background:white;color:#1e3a8a;padding:0.75rem;">✕ Chiudi</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+        </div>
+    </div>
+
+    <script>
+let data = {pagamenti: [], lavorazioni: [], database: [], costi: [], tipologie: [], files: {}, suggestions: []};
+let editing = null;
+
+// CONFIGURAZIONE API CLAUDE
+let claudeApiKey = localStorage.getItem('claudeApiKey') || '';
+
+function configuraApiClaude() {
+    const haKey = claudeApiKey && claudeApiKey.length > 20;
+    
+    // Crea modale per configurazione
+    const modal = document.createElement('div');
+    modal.id = 'api-config-modal';
+    modal.innerHTML = `
+        <div style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+            <div style="background: white; border-radius: 16px; max-width: 600px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3);">
+                <div style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white; padding: 2rem; border-radius: 16px 16px 0 0;">
+                    <h2 style="margin: 0; font-size: 1.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 2rem;">🔑</span>
+                        Configura API Claude AI
+                    </h2>
+                    <p style="margin: 0.5rem 0 0 0; opacity: 0.95; font-size: 0.95rem;">Analisi automatica documenti con intelligenza artificiale</p>
+                </div>
+                
+                <div style="padding: 2rem;">
+                    ${haKey ? `
+                        <div style="background: #dcfce7; border: 2px solid #10b981; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; color: #065f46; font-weight: 600; margin-bottom: 0.5rem;">
+                                <span style="font-size: 1.5rem;">✅</span>
+                                API Key già configurata
+                            </div>
+                            <div style="color: #047857; font-size: 0.9rem;">
+                                Chiave: ${claudeApiKey.substring(0, 15)}...${claudeApiKey.substring(claudeApiKey.length - 4)}
+                            </div>
+                        </div>
+                    ` : `
+                        <div style="background: #fef3c7; border: 2px solid #f59e0b; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; color: #92400e; font-weight: 600;">
+                                <span style="font-size: 1.5rem;">⚠️</span>
+                                API Key non configurata
+                            </div>
+                        </div>
+                    `}
+                    
+                    <div style="background: #f8fafc; border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem;">
+                        <h3 style="margin: 0 0 1rem 0; color: #1e3a8a; font-size: 1.1rem;">📋 Come ottenere la chiave (5 minuti):</h3>
+                        <ol style="margin: 0; padding-left: 1.5rem; color: #475569; line-height: 1.8;">
+                            <li>Click sul pulsante "Apri Console Anthropic" qui sotto</li>
+                            <li>Crea un account gratuito (se non ce l'hai)</li>
+                            <li>Nella pagina "API Keys", click "Create Key"</li>
+                            <li>Copia la chiave generata (inizia con sk-ant-...)</li>
+                            <li>Torna qui e incollala nella casella sotto</li>
+                        </ol>
+                    </div>
+                    
+                    <div style="text-align: center; margin-bottom: 1.5rem;">
+                        <button onclick="window.open('https://console.anthropic.com/settings/keys', '_blank')" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white; border: none; padding: 1rem 2rem; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                            🌐 Apri Console Anthropic
+                        </button>
+                    </div>
+                    
+                    <div style="background: #eff6ff; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
+                        <div style="color: #1e3a8a; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.95rem;">💰 Informazioni crediti:</div>
+                        <div style="color: #475569; font-size: 0.9rem; line-height: 1.6;">
+                            • <strong>$5 GRATIS</strong> al primo accesso<br>
+                            • Ogni analisi costa <strong>~$0.02-0.05</strong><br>
+                            • Con $5 puoi analizzare <strong>100-250 file</strong>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-bottom: 1rem;">
+                        <label style="display: block; color: #1e3a8a; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.95rem;">
+                            🔐 Incolla qui la tua API Key:
+                        </label>
+                        <input type="text" id="api-key-input" placeholder="sk-ant-api03-..." value="${claudeApiKey}" style="width: 100%; padding: 0.875rem; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 0.95rem; font-family: 'Courier New', monospace; box-sizing: border-box;" />
+                        <div style="color: #64748b; font-size: 0.8rem; margin-top: 0.5rem;">
+                            La chiave deve iniziare con "sk-ant-"
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                        <button onclick="salvaApiKey()" style="flex: 1; background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 1rem; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer;">
+                            ✅ Salva API Key
+                        </button>
+                        ${haKey ? `
+                            <button onclick="rimuoviApiKey()" style="background: #ef4444; color: white; border: none; padding: 1rem; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer;">
+                                🗑️ Rimuovi
+                            </button>
+                        ` : ''}
+                        <button onclick="chiudiConfigApi()" style="background: #64748b; color: white; border: none; padding: 1rem; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer;">
+                            ✕ Chiudi
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+    
+    // Focus sull'input
+    setTimeout(() => {
+        document.getElementById('api-key-input')?.focus();
+    }, 100);
+}
+
+function salvaApiKey() {
+    const input = document.getElementById('api-key-input');
+    const key = input?.value.trim();
+    
+    if (!key) {
+        alert('⚠️ Inserisci una API key');
+        return;
+    }
+    
+    if (!key.startsWith('sk-ant-')) {
+        alert('❌ API Key non valida\n\nLa chiave deve iniziare con "sk-ant-"\n\nVerifica di aver copiato correttamente la chiave da console.anthropic.com');
+        return;
+    }
+    
+    claudeApiKey = key;
+    localStorage.setItem('claudeApiKey', claudeApiKey);
+    
+    chiudiConfigApi();
+    
+    alert('✅ API KEY SALVATA CON SUCCESSO!\n\n' +
+          'L\'analisi automatica è ora attiva.\n\n' +
+          '📤 Carica un file per provarla subito!');
+}
+
+function rimuoviApiKey() {
+    if (!confirm('Rimuovere la API key salvata?')) return;
+    
+    localStorage.removeItem('claudeApiKey');
+    claudeApiKey = '';
+    
+    chiudiConfigApi();
+    alert('🗑️ API key rimossa');
+}
+
+function chiudiConfigApi() {
+    const modal = document.getElementById('api-config-modal');
+    if (modal) modal.remove();
+}
+
+function verificaApiKey() {
+    if (!claudeApiKey || claudeApiKey.length < 20) {
+        const risposta = confirm(
+            '⚠️ API KEY NON CONFIGURATA\n\n' +
+            'Per usare l\'analisi automatica con Claude AI serve una API key.\n\n' +
+            '💰 GRATIS: $5 di credito iniziale\n' +
+            '⚡ Analisi: ~$0.02 per file\n' +
+            '🎯 Precisione: 99%\n\n' +
+            'Vuoi configurarla ORA (5 minuti)?\n\n' +
+            '✅ SI = Apri configurazione\n' +
+            '❌ NO = Solo salvataggio file'
+        );
+        
+        if (risposta) {
+            configuraApiClaude();
+        }
+        
+        return claudeApiKey && claudeApiKey.length > 20;
+    }
+    return true;
+}
+const sottocategorie = ['STRUTTURA','IMPIANTO ELETTRICO','IMPIANTO IDRAULICO','MURATURE','PITTURE','URBANIZZAZIONE','SCAVI','CARTONGESSO','PAVIMENTI','RIVESTIMENTI','SERRAMENTI','COPERTURE','ISOLAMENTO','MASSETTI','FINITURE','ALTRO'];
+
+function formatEuro(n) { return parseFloat(n || 0).toLocaleString('it-IT', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+function parseEuro(s) { return parseFloat((s || '0').toString().replace(/\./g, '').replace(',', '.')) || 0; }
+function formatDate(d) { return d ? new Date(d).toLocaleDateString('it-IT') : new Date().toLocaleDateString('it-IT'); }
+function save() { localStorage.setItem('gestioneCantiere', JSON.stringify(data)); }
+function load() { try { const saved = localStorage.getItem('gestioneCantiere'); if (saved) data = JSON.parse(saved); } catch(e) {} render(); }
+function switchTab(tab) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.section').forEach(s => s.classList.remove('active')); event.target.classList.add('active'); document.getElementById(tab + '-section').classList.add('active'); }
+
+// UPLOAD E ANALISI FILE
+async function uploadFile(e, tipo) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    if (Object.values(data.files).some(f => f.name === file.name && f.size === file.size)) {
+        alert('⚠️ File già caricato!');
+        e.target.value = '';
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async function(ev) {
+        const fileId = Date.now().toString();
+        const fileObj = {
+            id: fileId,
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            data: ev.target.result,
+            date: new Date().toISOString()
+        };
+        
+        data.files[fileId] = fileObj;
+        save();
+        renderFiles();
+        
+        // Verifica API key prima di analizzare
+        if (verificaApiKey()) {
+            // Analizza automaticamente con Claude AI
+            await analizzaFileConClaude(fileObj, tipo);
+        } else {
+            alert(`✅ File "${file.name}" caricato!\n\n⚠️ Analisi automatica non disponibile senza API key.\nPuoi configurarla cliccando "🔑 Configura API Claude" in alto.`);
+        }
+        
+        e.target.value = '';
+    };
+    reader.readAsDataURL(file);
+}
+
+// ANALISI CON CLAUDE AI
+
+async function analizzaFileConClaude(file, tipo) {
+    console.log('🚀 INIZIO ANALISI FILE');
+    console.log('📄 File:', file.name, 'Tipo:', file.type);
+    
+    const loadingDiv = showLoadingClaude(file.name);
+    
+    try {
+        console.log('📦 Preparazione dati...');
+        updateLoadingProgress(20);
+        
+        // Estrai solo i dati base64 (rimuovi il prefisso data:...)
+        const base64Data = file.data.split(',')[1];
+        
+        console.log('🌐 Invio richiesta al backend...');
+        updateLoadingProgress(30);
+        
+        // Chiamata all'API serverless (funziona sia in locale che online)
+        const apiUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:3000/api/analyze'  // Development
+            : '/api/analyze';  // Production (Vercel)
+        
+        const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                fileData: base64Data,
+                fileType: file.type,
+                fileName: file.name,
+                tipo: tipo,
+                apiKey: claudeApiKey || undefined  // Opzionale: usa l'API key configurata localmente
+            })
+        });
+        
+        console.log('📡 Risposta ricevuta, status:', response.status);
+        updateLoadingProgress(70);
+        
+        if (!response.ok) {
+            const error = await response.json();
+            console.error('❌ Errore API:', error);
+            throw new Error(error.details || error.error || 'Errore sconosciuto');
+        }
+        
+        const result = await response.json();
+        console.log('✅ Dati ricevuti:', result);
+        updateLoadingProgress(90);
+        
+        if (!result.success) {
+            throw new Error(result.error || 'Analisi fallita');
+        }
+        
+        const datiEstratti = result.data;
+        console.log('✅ Dati estratti:', datiEstratti);
+        
+        updateLoadingProgress(100);
+        hideLoadingClaude();
+        
+        // Processa i risultati
+        console.log('💾 Processamento risultati...');
+        processaRisultatoClaude(datiEstratti, tipo, file.id);
+        
+        alert(`✅ ANALISI COMPLETATA!\n\n📄 File: ${file.name}\n📊 ${datiEstratti.voci?.length || 0} voci estratte\n👤 Fornitore: ${datiEstratti.fornitore || 'N/D'}\n💰 Totale: € ${formatEuro(datiEstratti.imponibile || 0)}\n\n👉 Controlla i SUGGERIMENTI in LAVORAZIONI`);
+        
+        // Vai alla sezione lavorazioni
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.tab')[1].classList.add('active');
+        document.getElementById('lavorazioni-section').classList.add('active');
+        
+        console.log('🎉 ANALISI COMPLETATA CON SUCCESSO');
+        
+    } catch (error) {
+        hideLoadingClaude();
+        console.error('❌ ERRORE:', error);
+        
+        let messaggioErrore = '';
+        
+        // Analizza l'errore specifico
+        if (error.message.includes('API key mancante')) {
+            messaggioErrore = '🔑 API KEY NON CONFIGURATA\n\nDevi configurare la chiave API su Vercel:\n\n1. Vai su vercel.com\n2. Apri il tuo progetto\n3. Settings → Environment Variables\n4. Aggiungi: ANTHROPIC_API_KEY\n5. Valore: la tua chiave da console.anthropic.com\n6. Redeploy il progetto';
+        } else if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+            messaggioErrore = '🌐 ERRORE DI CONNESSIONE\n\nIl backend non è raggiungibile.\n\nSe stai usando in locale:\n• Assicurati che il server sia attivo (npm run dev)\n\nSe stai usando online:\n• Verifica di aver fatto il deploy su Vercel\n• Controlla che l\'URL sia corretto';
+        } else if (error.message.includes('401') || error.message.includes('unauthorized')) {
+            messaggioErrore = '🔑 API KEY NON VALIDA\n\nLa chiave configurata su Vercel non è corretta.\n\nVerifica:\n1. Vai su console.anthropic.com\n2. Controlla che la chiave sia valida\n3. Aggiornala su Vercel se necessario';
+        } else if (error.message.includes('429')) {
+            messaggioErrore = '⏱️ TROPPI RICHIESTE\n\nLimite API superato.\nAspetta 1-2 minuti e riprova.';
+        } else if (error.message.includes('402') || error.message.includes('crediti')) {
+            messaggioErrore = '💳 CREDITI ESAURITI\n\nAggiungi crediti su console.anthropic.com';
+        } else {
+            messaggioErrore = `🔍 ERRORE\n\n${error.message}\n\nControlla la console del browser (F12) per dettagli.`;
+        }
+        
+        alert(`❌ ERRORE DURANTE L'ANALISI\n\n${messaggioErrore}\n\n💡 Il file è stato comunque salvato.\nPuoi visualizzarlo dalla sezione FILE\ne aggiungere i dati manualmente.`);
+    }
+}
+
+function processaRisultatoClaude(dati, tipo, fileId) {
+    // Aggiungi pagamento se è una fattura
+    if (tipo === 'fattura' && dati.voci && dati.voci.length > 0) {
+        data.pagamenti.push({
+            id: Date.now(),
+            fornitore: dati.fornitore || 'Da specificare',
+            categoria: dati.voci[0].categoria || 'opere',
+            data: dati.data || formatDate(),
+            numero: dati.numero || '',
+            imponibile: dati.imponibile || 0,
+            iva: dati.iva || 22,
+            totale: dati.totale || (dati.imponibile * 1.22),
+            pagato: false,
+            fileId: fileId
+        });
+    }
+    
+    // Aggiungi tutte le voci
+    if (dati.voci) {
+        dati.voci.forEach(v => {
+            // Suggerimento
+            data.suggestions.push({
+                id: Date.now() + Math.random(),
+                categoria: v.categoria || 'opere',
+                sottocategoria: v.sottocategoria || '',
+                descrizione: v.descrizione || '',
+                quantita: v.quantita || 1,
+                unita: v.unita || 'corpo',
+                prezzo: v.prezzo || 0,
+                iva: 22,
+                fileId: fileId
+            });
+            
+            // Database
+            data.database.push({
+                id: Date.now() + Math.random(),
+                categoria: v.categoria || 'opere',
+                sottocategoria: v.sottocategoria || '',
+                descrizione: v.descrizione || '',
+                prezzo: v.prezzo || 0,
+                unita: v.unita || 'corpo',
+                fornitore: dati.fornitore || '',
+                fileId: fileId
+            });
+        });
+    }
+    
+    save();
+    render();
+}
+
+function showLoadingClaude(fileName) {
+    const div = document.createElement('div');
+    div.id = 'claude-loading';
+    div.innerHTML = `
+        <div style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 9999; display: flex; align-items: center; justify-content: center;">
+            <div style="background: white; padding: 2.5rem; border-radius: 16px; text-align: center; max-width: 450px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);">
+                <div style="font-size: 4rem; margin-bottom: 1rem;">🤖</div>
+                <div style="font-size: 1.3rem; font-weight: 700; color: #1e3a8a; margin-bottom: 0.5rem;">Claude AI sta analizzando...</div>
+                <div style="color: #64748b; margin-bottom: 1.5rem; font-size: 0.95rem;">${fileName}</div>
+                <div style="width: 100%; background: #e2e8f0; height: 10px; border-radius: 5px; overflow: hidden; margin-bottom: 0.75rem;">
+                    <div id="claude-progress" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); height: 100%; width: 0%; transition: width 0.5s;"></div>
+                </div>
+                <div id="claude-status" style="color: #64748b; font-size: 0.85rem;">Invio documento a Claude...</div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(div);
+    return div;
+}
+
+function updateLoadingProgress(percent) {
+    const bar = document.getElementById('claude-progress');
+    const status = document.getElementById('claude-status');
+    if (bar) bar.style.width = percent + '%';
+    if (status) {
+        if (percent < 30) status.textContent = 'Invio documento a Claude...';
+        else if (percent < 70) status.textContent = 'Claude sta leggendo il documento...';
+        else if (percent < 90) status.textContent = 'Estrazione dati in corso...';
+        else status.textContent = 'Finalizzazione...';
+    }
+}
+
+function hideLoadingClaude() {
+    const div = document.getElementById('claude-loading');
+    if (div) div.remove();
+}
+
+// CRUD
+function addRow(table) {
+    const id = Date.now();
+    if (table === 'pagamenti') data.pagamenti.push({id, fornitore:'', categoria:'opere', data:formatDate(), numero:'', imponibile:0, iva:22, totale:0, pagato:false, fileId:null});
+    else if (table === 'lavorazioni') data.lavorazioni.push({id, categoria:'opere', sottocategoria:'', descrizione:'', quantita:0, unita:'mq', prezzo:0, iva:22, fileId:null});
+    else if (table === 'database') data.database.push({id, categoria:'materiali', sottocategoria:'', descrizione:'', prezzo:0, unita:'mq', fornitore:'', fileId:null});
+    else if (table === 'costi') data.costi.push({id, voce:'', importo:0, capitale:false});
+    else if (table === 'tipologie') data.tipologie.push({id, nome:'', numero:0, valore:0});
+    editing = id;
+    save();
+    render();
+}
+
+function deleteRow(table, id) { if (confirm('Eliminare?')) { data[table] = data[table].filter(r => r.id !== id); save(); render(); } }
+
+function update(table, id, field, value) {
+    const item = data[table].find(r => r.id === id);
+    if (!item) return;
+    if (field === 'imponibile' || field === 'prezzo' || field === 'importo' || field === 'valore') item[field] = parseEuro(value);
+    else if (field === 'quantita' || field === 'iva' || field === 'numero') item[field] = parseFloat(value) || 0;
+    else item[field] = value;
+    if (table === 'pagamenti' && (field === 'imponibile' || field === 'iva')) item.totale = item.imponibile * (1 + item.iva / 100);
+    save();
+}
+
+function togglePagato(id) { const p = data.pagamenti.find(r => r.id === id); if (p) { p.pagato = !p.pagato; save(); render(); } }
+function toggleCapitale(id) { const c = data.costi.find(r => r.id === id); if (c) { c.capitale = !c.capitale; save(); render(); } }
+function acceptSuggestion(id) { const s = data.suggestions.find(x => x.id === id); if (s) { const {id: _, ...item} = s; item.id = Date.now(); data.lavorazioni.push(item); data.suggestions = data.suggestions.filter(x => x.id !== id); save(); render(); } }
+function rejectSuggestion(id) { data.suggestions = data.suggestions.filter(x => x.id !== id); renderSuggestions(); }
+
+function utilizzaVoce(dbId) {
+    const voce = data.database.find(d => d.id === dbId);
+    if (!voce) return;
+    
+    const nuovaLavorazione = {
+        id: Date.now(),
+        categoria: voce.categoria,
+        sottocategoria: voce.sottocategoria || '',
+        descrizione: voce.descrizione,
+        quantita: 1,
+        unita: voce.unita,
+        prezzo: voce.prezzo,
+        iva: 22,
+        fileId: voce.fileId
+    };
+    
+    data.lavorazioni.push(nuovaLavorazione);
+    save();
+    render();
+    
+    // Passa automaticamente alla sezione lavorazioni
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab')[1].classList.add('active'); // Tab LAVORAZIONI
+    document.getElementById('lavorazioni-section').classList.add('active');
+    
+    // Metti in edit la nuova riga
+    editing = nuovaLavorazione.id;
+    render();
+    
+    // Scroll alla fine della tabella
+    setTimeout(() => {
+        const tbody = document.getElementById('lavorazioniBody');
+        if (tbody) tbody.scrollIntoView({behavior: 'smooth', block: 'end'});
+    }, 100);
+}
+
+function deleteSingleFile(fileId) {
+    console.log('🗑️ Richiesta eliminazione file:', fileId);
+    console.log('📦 Files totali prima:', Object.keys(data.files).length);
+    console.log('📦 File da eliminare:', data.files[fileId]);
+    
+    if (!data.files[fileId]) {
+        console.error('❌ File non trovato!');
+        alert('❌ Errore: File non trovato');
+        return;
+    }
+    
+    const fileName = data.files[fileId].name;
+    
+    if (!confirm(`Eliminare il file "${fileName}"?`)) {
+        console.log('⚠️ Eliminazione annullata dall\'utente');
+        return;
+    }
+    
+    // Rimuovi riferimenti
+    data.pagamenti.forEach(p => { 
+        if (p.fileId === fileId) {
+            console.log('  - Rimosso riferimento da pagamento:', p.fornitore);
+            p.fileId = null;
+        }
+    });
+    data.lavorazioni.forEach(l => { 
+        if (l.fileId === fileId) {
+            console.log('  - Rimosso riferimento da lavorazione:', l.descrizione);
+            l.fileId = null;
+        }
+    });
+    data.database.forEach(d => { 
+        if (d.fileId === fileId) {
+            console.log('  - Rimosso riferimento da database:', d.descrizione);
+            d.fileId = null;
+        }
+    });
+    data.suggestions.forEach(s => { 
+        if (s.fileId === fileId) {
+            console.log('  - Rimosso riferimento da suggerimenti');
+            s.fileId = null;
+        }
+    });
+    
+    // Elimina il file
+    delete data.files[fileId];
+    console.log('✅ File eliminato:', fileName);
+    console.log('📦 Files totali dopo:', Object.keys(data.files).length);
+    
+    // Salva e aggiorna
+    save();
+    console.log('💾 Dati salvati in localStorage');
+    
+    render();
+    console.log('🔄 Interfaccia aggiornata');
+    
+    alert(`✅ File "${fileName}" eliminato!`);
+}
+
+function deleteSelectedFiles() {
+    const checkboxes = document.querySelectorAll('.file-checkbox:checked');
+    const count = checkboxes.length;
+    
+    console.log('🗑️ Richiesta eliminazione multipla');
+    console.log('📦 Checkbox selezionati:', count);
+    
+    if (count === 0) { 
+        alert('⚠️ Nessun file selezionato'); 
+        return; 
+    }
+    
+    // Raccogli i file da eliminare
+    const filesToDelete = [];
+    checkboxes.forEach(cb => {
+        const fileId = cb.dataset.fileId;
+        if (data.files[fileId]) {
+            filesToDelete.push({
+                id: fileId,
+                name: data.files[fileId].name
+            });
+        }
+    });
+    
+    console.log('📋 Files da eliminare:', filesToDelete.map(f => f.name));
+    
+    if (!confirm(`Eliminare ${count} file selezionati?`)) {
+        console.log('⚠️ Eliminazione annullata dall\'utente');
+        return;
+    }
+    
+    // Elimina tutti i file
+    filesToDelete.forEach(file => {
+        console.log(`  🗑️ Eliminazione: ${file.name}`);
+        
+        // Rimuovi riferimenti
+        data.pagamenti.forEach(p => { if (p.fileId === file.id) p.fileId = null; });
+        data.lavorazioni.forEach(l => { if (l.fileId === file.id) l.fileId = null; });
+        data.database.forEach(d => { if (d.fileId === file.id) d.fileId = null; });
+        data.suggestions.forEach(s => { if (s.fileId === file.id) s.fileId = null; });
+        
+        // Elimina file
+        delete data.files[file.id];
+    });
+    
+    console.log('✅ Eliminati', count, 'files');
+    console.log('📦 Files rimanenti:', Object.keys(data.files).length);
+    
+    // Salva e aggiorna
+    save();
+    console.log('💾 Dati salvati in localStorage');
+    
+    render();
+    console.log('🔄 Interfaccia aggiornata');
+    
+    alert(`✅ ${count} file eliminati!`);
+}
+
+function selectAllFiles() {
+    const checkboxes = document.querySelectorAll('.file-checkbox');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+    checkboxes.forEach(cb => cb.checked = !allChecked);
+    updateDeleteButton();
+}
+
+function updateDeleteButton() {
+    const checkboxes = document.querySelectorAll('.file-checkbox:checked');
+    const btn = document.getElementById('deleteSelectedBtn');
+    const selectBtn = document.getElementById('selectAllBtn');
+    if (selectBtn) {
+        const all = document.querySelectorAll('.file-checkbox');
+        const allChecked = all.length > 0 && Array.from(all).every(cb => cb.checked);
+        selectBtn.textContent = allChecked ? '☐ Deseleziona' : '☑️ Seleziona Tutti';
+    }
+}
+
+// RENDERING (continua nel prossimo blocco per spazio)
+function render() { renderPagamenti(); renderLavorazioni(); renderDatabase(); renderCosti(); renderTipologie(); renderFiles(); renderSuggestions(); updateStats(); }
+
+function renderPagamenti() {
+    const tbody = document.getElementById('pagamentiBody');
+    const term = document.getElementById('search').value.toLowerCase();
+    const filtered = data.pagamenti.filter(p => !term || p.fornitore.toLowerCase().includes(term) || p.numero.toLowerCase().includes(term));
+    tbody.innerHTML = filtered.map(p => {
+        const isEdit = editing === p.id;
+        return `<tr class="${p.pagato ? 'pagato' : 'non-pagato'}">
+            <td><button class="status-btn" style="background:${p.pagato ? '#10b981' : '#ef4444'}" onclick="togglePagato(${p.id})">${p.pagato ? '✓' : '✗'}</button></td>
+            <td><input value="${p.fornitore}" onchange="update('pagamenti',${p.id},'fornitore',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><select onchange="update('pagamenti',${p.id},'categoria',this.value)" ${isEdit ? '' : 'disabled style="border:none;background:transparent;"'}>
+                <option ${p.categoria === 'opere' ? 'selected' : ''}>opere</option>
+                <option ${p.categoria === 'servizi' ? 'selected' : ''}>servizi</option>
+                <option ${p.categoria === 'materiali' ? 'selected' : ''}>materiali</option>
+                <option ${p.categoria === 'altro' ? 'selected' : ''}>altro</option>
+            </select></td>
+            <td><input value="${p.data}" onchange="update('pagamenti',${p.id},'data',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><input value="${p.numero}" onchange="update('pagamenti',${p.id},'numero',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><input value="${isEdit ? formatEuro(p.imponibile) : '€ ' + formatEuro(p.imponibile)}" onchange="update('pagamenti',${p.id},'imponibile',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><input type="number" value="${p.iva}" onchange="update('pagamenti',${p.id},'iva',this.value)" style="width:60px;" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td style="font-weight:700;">€ ${formatEuro(p.totale)}</td>
+            <td>${p.fileId && data.files[p.fileId] ? `<button onclick="viewFile('${p.fileId}')" style="background:none;border:none;cursor:pointer;font-size:1.2rem;">📄</button>` : ''}</td>
+            <td><div style="display:flex;gap:0.5rem;">
+                ${isEdit ? `<button class="btn-icon btn-save" onclick="editing=null;render();">💾</button>` : `<button class="btn-icon btn-edit" onclick="editing=${p.id};render();">✏️</button>`}
+                <button class="btn-icon btn-delete" onclick="deleteRow('pagamenti',${p.id})">🗑️</button>
+            </div></td>
+        </tr>`;
+    }).join('');
+}
+
+function renderLavorazioni() {
+    const tbody = document.getElementById('lavorazioniBody');
+    const term = document.getElementById('search').value.toLowerCase();
+    const filtered = data.lavorazioni.filter(l => !term || l.descrizione.toLowerCase().includes(term) || l.sottocategoria.toLowerCase().includes(term));
+    const grouped = {};
+    filtered.forEach(l => {
+        const key = l.sottocategoria || 'SENZA CATEGORIA';
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(l);
+    });
+    const sortedKeys = Object.keys(grouped).sort();
+    let html = '';
+    let totaleComplessivo = 0;
+    let totaleComplessivoIva = 0;
+    sortedKeys.forEach(sottocategoria => {
+        const items = grouped[sottocategoria];
+        let totaleParziale = 0;
+        let totaleParzialeIva = 0;
+        items.forEach(l => {
+            const isEdit = editing === l.id;
+            const tot = l.quantita * l.prezzo;
+            const totIva = tot * (1 + l.iva / 100);
+            totaleParziale += tot;
+            totaleParzialeIva += totIva;
+            totaleComplessivo += tot;
+            totaleComplessivoIva += totIva;
+            html += `<tr>
+                <td><select onchange="update('lavorazioni',${l.id},'categoria',this.value);render();" ${isEdit ? '' : 'disabled style="border:none;background:transparent;"'}>
+                    <option ${l.categoria === 'opere' ? 'selected' : ''}>opere</option>
+                    <option ${l.categoria === 'servizi' ? 'selected' : ''}>servizi</option>
+                    <option ${l.categoria === 'materiali' ? 'selected' : ''}>materiali</option>
+                    <option ${l.categoria === 'altro' ? 'selected' : ''}>altro</option>
+                </select></td>
+                <td><input list="sottocats" value="${l.sottocategoria}" onchange="update('lavorazioni',${l.id},'sottocategoria',this.value);render();" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+                <td><textarea onchange="update('lavorazioni',${l.id},'descrizione',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}>${l.descrizione}</textarea></td>
+                <td><input type="number" value="${l.quantita}" onchange="update('lavorazioni',${l.id},'quantita',this.value);render();" style="width:80px;" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+                <td>${isEdit ? `<select onchange="update('lavorazioni',${l.id},'unita',this.value)" style="width:100%;">
+                    <option ${l.unita === 'mq' ? 'selected' : ''}>mq</option>
+                    <option ${l.unita === 'mc' ? 'selected' : ''}>mc</option>
+                    <option ${l.unita === 'ml' ? 'selected' : ''}>ml</option>
+                    <option ${l.unita === 'kg' ? 'selected' : ''}>kg</option>
+                    <option ${l.unita === 'corpo' ? 'selected' : ''}>corpo</option>
+                </select>` : `<span style="padding:0.5rem;display:block;">${l.unita}</span>`}</td>
+                <td><input value="${isEdit ? formatEuro(l.prezzo) : '€ ' + formatEuro(l.prezzo)}" onchange="update('lavorazioni',${l.id},'prezzo',this.value);render();" style="width:100px;" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+                <td><input type="number" value="${l.iva}" onchange="update('lavorazioni',${l.id},'iva',this.value);render();" style="width:60px;" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+                <td style="font-weight:700;">€ ${formatEuro(tot)}</td>
+                <td style="font-weight:700;color:#10b981;">€ ${formatEuro(totIva)}</td>
+                <td><div style="display:flex;gap:0.5rem;">
+                    ${isEdit ? `<button class="btn-icon btn-save" onclick="editing=null;render();">💾</button>` : `<button class="btn-icon btn-edit" onclick="editing=${l.id};render();">✏️</button>`}
+                    <button class="btn-icon btn-delete" onclick="deleteRow('lavorazioni',${l.id})">🗑️</button>
+                </div></td>
+            </tr>`;
+        });
+        html += `<tr style="background:#f0f9ff;border-top:2px solid #3b82f6;border-bottom:2px solid #3b82f6;">
+            <td colspan="7" style="text-align:right;font-weight:700;color:#1e3a8a;padding:1rem;">TOTALE ${sottocategoria}:</td>
+            <td style="font-weight:800;color:#1e3a8a;font-size:1.1rem;">€ ${formatEuro(totaleParziale)}</td>
+            <td style="font-weight:800;color:#10b981;font-size:1.1rem;">€ ${formatEuro(totaleParzialeIva)}</td>
+            <td></td>
+        </tr>`;
+    });
+    if (sortedKeys.length > 1) {
+        html += `<tr style="background:#1e3a8a;color:white;">
+            <td colspan="7" style="text-align:right;font-weight:800;padding:1rem;font-size:1.1rem;">TOTALE COMPLESSIVO:</td>
+            <td style="font-weight:800;font-size:1.2rem;">€ ${formatEuro(totaleComplessivo)}</td>
+            <td style="font-weight:800;font-size:1.2rem;">€ ${formatEuro(totaleComplessivoIva)}</td>
+            <td></td>
+        </tr>`;
+    }
+    tbody.innerHTML = html;
+    const elem = document.getElementById('totaleLavorazioni');
+    if (elem) elem.textContent = '€ ' + formatEuro(totaleComplessivoIva);
+}
+
+function renderDatabase() {
+    const tbody = document.getElementById('databaseBody');
+    const term = document.getElementById('search').value.toLowerCase();
+    const filtered = data.database.filter(d => !term || d.descrizione.toLowerCase().includes(term) || d.fornitore.toLowerCase().includes(term) || (d.sottocategoria && d.sottocategoria.toLowerCase().includes(term)));
+    tbody.innerHTML = filtered.map(d => {
+        const isEdit = editing === d.id;
+        // Assicura che sottocategoria esista (retrocompatibilità)
+        if (!d.hasOwnProperty('sottocategoria')) d.sottocategoria = '';
+        
+        return `<tr>
+            <td><select onchange="update('database',${d.id},'categoria',this.value)" ${isEdit ? '' : 'disabled style="border:none;background:transparent;"'}>
+                <option ${d.categoria === 'opere' ? 'selected' : ''}>opere</option>
+                <option ${d.categoria === 'servizi' ? 'selected' : ''}>servizi</option>
+                <option ${d.categoria === 'materiali' ? 'selected' : ''}>materiali</option>
+                <option ${d.categoria === 'altro' ? 'selected' : ''}>altro</option>
+            </select></td>
+            <td><input list="sottocats" value="${d.sottocategoria}" onchange="update('database',${d.id},'sottocategoria',this.value)" placeholder="Scrivi o seleziona" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><textarea onchange="update('database',${d.id},'descrizione',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}>${d.descrizione}</textarea></td>
+            <td><input value="${isEdit ? formatEuro(d.prezzo) : '€ ' + formatEuro(d.prezzo)}" onchange="update('database',${d.id},'prezzo',this.value)" style="width:100px;" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><select onchange="update('database',${d.id},'unita',this.value)" ${isEdit ? '' : 'disabled style="border:none;background:transparent;"'}>
+                <option ${d.unita === 'mq' ? 'selected' : ''}>mq</option>
+                <option ${d.unita === 'mc' ? 'selected' : ''}>mc</option>
+                <option ${d.unita === 'ml' ? 'selected' : ''}>ml</option>
+                <option ${d.unita === 'kg' ? 'selected' : ''}>kg</option>
+                <option ${d.unita === 'corpo' ? 'selected' : ''}>corpo</option>
+            </select></td>
+            <td><input value="${d.fornitore}" onchange="update('database',${d.id},'fornitore',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td>${d.fileId && data.files[d.fileId] ? `<button onclick="viewFile('${d.fileId}')" style="background:none;border:none;cursor:pointer;font-size:1.2rem;">📄</button>` : ''}</td>
+            <td><div style="display:flex;gap:0.5rem;">
+                <button class="btn btn-primary" onclick="utilizzaVoce(${d.id})" style="padding:0.5rem 0.75rem;font-size:0.85rem;" title="Aggiungi a LAVORAZIONI">➕ Utilizza</button>
+                ${isEdit ? `<button class="btn-icon btn-save" onclick="editing=null;render();">💾</button>` : `<button class="btn-icon btn-edit" onclick="editing=${d.id};render();">✏️</button>`}
+                <button class="btn-icon btn-delete" onclick="deleteRow('database',${d.id})">🗑️</button>
+            </div></td>
+        </tr>`;
+    }).join('');
+}
+
+function renderCosti() {
+    const tbody = document.getElementById('costiBody');
+    tbody.innerHTML = data.costi.map(c => {
+        const isEdit = editing === c.id;
+        return `<tr>
+            <td><button onclick="toggleCapitale(${c.id})" style="width:32px;height:32px;border-radius:50%;border:2px solid #10b981;background:${c.capitale ? '#10b981' : 'white'};color:${c.capitale ? 'white' : '#10b981'};cursor:pointer;font-weight:700;">${c.capitale ? '✓' : ''}</button></td>
+            <td><input value="${c.voce}" onchange="update('costi',${c.id},'voce',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><input value="${isEdit ? formatEuro(c.importo) : '€ ' + formatEuro(c.importo)}" onchange="update('costi',${c.id},'importo',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><div style="display:flex;gap:0.5rem;">
+                ${isEdit ? `<button class="btn-icon btn-save" onclick="editing=null;render();">💾</button>` : `<button class="btn-icon btn-edit" onclick="editing=${c.id};render();">✏️</button>`}
+                <button class="btn-icon btn-delete" onclick="deleteRow('costi',${c.id})">🗑️</button>
+            </div></td>
+        </tr>`;
+    }).join('');
+}
+
+function renderTipologie() {
+    const tbody = document.getElementById('tipologieBody');
+    tbody.innerHTML = data.tipologie.map(t => {
+        const isEdit = editing === t.id;
+        const tot = t.numero * t.valore;
+        return `<tr>
+            <td><input value="${t.nome}" onchange="update('tipologie',${t.id},'nome',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><input type="number" value="${t.numero}" onchange="update('tipologie',${t.id},'numero',this.value)" style="width:80px;" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td><input value="${isEdit ? formatEuro(t.valore) : '€ ' + formatEuro(t.valore)}" onchange="update('tipologie',${t.id},'valore',this.value)" ${isEdit ? '' : 'readonly style="border:none;background:transparent;"'}></td>
+            <td style="font-weight:700;color:#10b981;">€ ${formatEuro(tot)}</td>
+            <td><div style="display:flex;gap:0.5rem;">
+                ${isEdit ? `<button class="btn-icon btn-save" onclick="editing=null;render();">💾</button>` : `<button class="btn-icon btn-edit" onclick="editing=${t.id};render();">✏️</button>`}
+                <button class="btn-icon btn-delete" onclick="deleteRow('tipologie',${t.id})">🗑️</button>
+            </div></td>
+        </tr>`;
+    }).join('');
+}
+
+function renderFiles() {
+    const grid = document.getElementById('fileGrid');
+    const term = document.getElementById('search').value.toLowerCase();
+    const filtered = Object.values(data.files).filter(f => !term || f.name.toLowerCase().includes(term));
+    
+    if (filtered.length === 0) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:3rem;color:#94a3b8;"><div style="font-size:3rem;margin-bottom:1rem;">📄</div><p>Nessun file caricato</p></div>';
+        return;
+    }
+    
+    grid.innerHTML = '';
+    
+    filtered.forEach(f => {
+        const fileCard = document.createElement('div');
+        fileCard.style.cssText = 'border:2px solid #e2e8f0;border-radius:8px;padding:1rem;position:relative;';
+        
+        // Checkbox
+        const checkboxDiv = document.createElement('div');
+        checkboxDiv.style.cssText = 'position:absolute;top:0.5rem;left:0.5rem;';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'file-checkbox';
+        checkbox.dataset.fileId = f.id;
+        checkbox.style.cssText = 'width:20px;height:20px;cursor:pointer;';
+        checkbox.addEventListener('change', updateDeleteButton);
+        checkboxDiv.appendChild(checkbox);
+        
+        // Pulsante elimina
+        const deleteDiv = document.createElement('div');
+        deleteDiv.style.cssText = 'position:absolute;top:0.5rem;right:0.5rem;';
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = '🗑️';
+        deleteBtn.style.cssText = 'background:#ef4444;color:white;border:none;border-radius:6px;padding:0.5rem;cursor:pointer;font-size:1.2rem;';
+        deleteBtn.title = 'Elimina file';
+        deleteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteSingleFile(f.id);
+        });
+        deleteDiv.appendChild(deleteBtn);
+        
+        // Content
+        const contentDiv = document.createElement('div');
+        contentDiv.style.cssText = 'margin-top:2rem;cursor:pointer;';
+        contentDiv.addEventListener('click', () => viewFile(f.id));
+        
+        contentDiv.innerHTML = `
+            <div style="font-size:2rem;margin-bottom:0.5rem;">📄</div>
+            <div style="font-weight:600;font-size:0.9rem;margin-bottom:0.25rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</div>
+            <div style="font-size:0.75rem;color:#64748b;margin-bottom:0.5rem;">${formatDate(f.date)}</div>
+            <div style="font-size:0.7rem;color:#94a3b8;">${(f.size/1024).toFixed(1)} KB</div>
+        `;
+        
+        const viewBtn = document.createElement('button');
+        viewBtn.className = 'btn btn-primary';
+        viewBtn.textContent = '👁️ Visualizza';
+        viewBtn.style.cssText = 'width:100%;margin-top:0.75rem;';
+        viewBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            viewFile(f.id);
+        });
+        contentDiv.appendChild(viewBtn);
+        
+        // Assembla tutto
+        fileCard.appendChild(checkboxDiv);
+        fileCard.appendChild(deleteDiv);
+        fileCard.appendChild(contentDiv);
+        grid.appendChild(fileCard);
+    });
+    
+    updateDeleteButton();
+}
+
+function renderSuggestions() {
+    const container = document.getElementById('suggestions');
+    if (data.suggestions.length === 0) { container.innerHTML = ''; return; }
+    container.innerHTML = `<div class="card"><h3 style="margin-bottom:1rem;">✨ Suggerimenti AI (${data.suggestions.length})</h3>${
+        data.suggestions.map(s => `
+            <div class="suggestion">
+                <div><strong>${s.descrizione}</strong> - ${s.quantita} ${s.unita} × € ${formatEuro(s.prezzo)}</div>
+                <div style="display:flex;gap:0.5rem;">
+                    <button class="btn btn-primary" onclick="acceptSuggestion(${s.id})">✅ Accetta</button>
+                    <button class="btn-icon btn-delete" onclick="rejectSuggestion(${s.id})">❌</button>
+                </div>
+            </div>
+        `).join('')
+    }</div>`;
+}
+
+function updateStats() {
+    const spesa = data.lavorazioni.reduce((s, l) => s + l.quantita * l.prezzo * (1 + l.iva / 100), 0);
+    const pagati = data.pagamenti.filter(p => p.pagato).reduce((s, p) => s + p.totale, 0);
+    const rimanenza = spesa - pagati;
+    const iva = data.pagamenti.filter(p => p.pagato).reduce((s, p) => s + (p.totale - p.imponibile), 0);
+    document.getElementById('stat-spesa').textContent = '€ ' + formatEuro(spesa);
+    document.getElementById('stat-pagati').textContent = '€ ' + formatEuro(pagati);
+    document.getElementById('stat-rimanenza').textContent = '€ ' + formatEuro(rimanenza);
+    document.getElementById('stat-iva').textContent = '€ ' + formatEuro(iva);
+    const totaleCosti = data.costi.reduce((s, c) => s + c.importo, 0);
+    const capitale = data.costi.filter(c => c.capitale).reduce((s, c) => s + c.importo, 0);
+    const ricavi = data.tipologie.reduce((s, t) => s + t.numero * t.valore, 0);
+    const utile = ricavi - totaleCosti;
+    const rend = totaleCosti > 0 ? (utile / totaleCosti * 100) : 0;
+    const rendCap = capitale > 0 ? (utile / capitale * 100) : 0;
+    document.getElementById('stat-costi').textContent = '€ ' + formatEuro(totaleCosti);
+    document.getElementById('stat-capitale').textContent = '€ ' + formatEuro(capitale);
+    document.getElementById('stat-ricavi').textContent = '€ ' + formatEuro(ricavi);
+    document.getElementById('stat-utile').textContent = '€ ' + formatEuro(utile);
+    document.getElementById('stat-rend').textContent = rend.toFixed(2) + '%';
+    document.getElementById('stat-rend-cap').textContent = rendCap.toFixed(2) + '%';
+}
+
+function search() { render(); }
+
+function viewFile(id) {
+    const f = data.files[id];
+    if (!f) return;
+    document.getElementById('modalTitle').textContent = f.name;
+    const body = document.getElementById('modalBody');
+    if (f.type.startsWith('image/')) {
+        body.innerHTML = `<img src="${f.data}" style="max-width:95%;max-height:95%;object-fit:contain;">`;
+    } else if (f.type === 'application/pdf' || f.name.endsWith('.pdf')) {
+        body.innerHTML = `<iframe src="${f.data}" style="width:100%;height:100%;border:none;"></iframe>`;
+    } else {
+        body.innerHTML = `<div style="text-align:center;padding:3rem;color:white;"><p style="margin-bottom:1rem;">Formato non supportato</p><a href="${f.data}" download="${f.name}" style="color:#3b82f6;background:white;padding:0.75rem 1.5rem;border-radius:8px;text-decoration:none;font-weight:600;">📥 Scarica</a></div>`;
+    }
+    document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+const dl = document.createElement('datalist');
+dl.id = 'sottocats';
+sottocategorie.forEach(s => { const opt = document.createElement('option'); opt.value = s; dl.appendChild(opt); });
+document.body.appendChild(dl);
+
+window.addEventListener('load', load);
+
+    </script>
+</body>
+</html>

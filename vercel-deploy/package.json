@@ -1,0 +1,16 @@
+{
+  "name": "gestione-cantiere",
+  "version": "1.0.0",
+  "description": "Sistema di gestione cantieri con analisi AI",
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.31.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
